@@ -64,6 +64,19 @@ async function contact(request, env) {
   // ・お名前・内容のどちらにも日本語（ひらがな・カタカナ・漢字）がないもの（海外からの営業）
   const jp = /[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/;
   if (!jp.test(String(form.get("name") ?? "")) && !jp.test(String(form.get("message") ?? ""))) return json(200, { ok: true });
+  // ロボット判定（Turnstile）。Cloudflare の変数 TURNSTILE_SECRET が入っているときだけ確認する
+  if (env.TURNSTILE_SECRET) {
+    const token = String(form.get("cf-turnstile-response") ?? "");
+    if (!token) return json(400, { ok: false, reason: "turnstile" });
+    const body = new FormData();
+    body.append("secret", env.TURNSTILE_SECRET);
+    body.append("response", token);
+    const ip = request.headers.get("CF-Connecting-IP");
+    if (ip) body.append("remoteip", ip);
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
+    const v = await r.json().catch(() => ({}));
+    if (!v.success) return json(400, { ok: false, reason: "turnstile" });
+  }
   const f = {
     name: clean(form.get("name"), 60),
     tel: clean(form.get("tel"), 30),

@@ -488,8 +488,10 @@ f.addEventListener('submit',async e=>{
   const b=f.querySelector('button');b.disabled=true;fo.textContent='送信しています…';
   try{
     const r=await fetch(f.action,{method:'POST',body:new FormData(f)});
+    const j=await r.json().catch(()=>({}));
+    if(j.reason==='turnstile'){fo.textContent='「確認」のチェックが終わってから、もう一度送信してください。';if(window.turnstile)turnstile.reset();b.disabled=false;return;}
     if(!r.ok)throw 0;
-    f.reset();fo.textContent='送信しました。24時間以内にご連絡します。';
+    f.reset();if(window.turnstile)turnstile.reset();fo.textContent='送信しました。24時間以内にご連絡します。';
   }catch(_){fo.textContent='送信できませんでした。お手数ですが、お電話かLINEでご連絡ください。';}
   b.disabled=false;
 });

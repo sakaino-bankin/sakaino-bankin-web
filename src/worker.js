@@ -56,6 +56,14 @@ async function contact(request, env) {
   try { form = await request.formData(); } catch { return json(400, { ok: false }); }
   // ロボット対策：人には見えない欄に入力があれば、送ったふりをして捨てる
   if (clean(form.get("website"), 100)) return json(200, { ok: true });
+  // 迷惑メール対策（送ったふりをして捨てる）
+  // ・ページを開いてから3秒未満、または画面を通さずに直接送られたもの（機械による送信）
+  //   （ts はページを開いてから送信ボタンを押すまでのミリ秒。画面の JavaScript が入れる）
+  const ts = Number(form.get("ts"));
+  if (!ts || ts < 3000) return json(200, { ok: true });
+  // ・お名前・内容のどちらにも日本語（ひらがな・カタカナ・漢字）がないもの（海外からの営業）
+  const jp = /[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/;
+  if (!jp.test(String(form.get("name") ?? "")) && !jp.test(String(form.get("message") ?? ""))) return json(200, { ok: true });
   const f = {
     name: clean(form.get("name"), 60),
     tel: clean(form.get("tel"), 30),
